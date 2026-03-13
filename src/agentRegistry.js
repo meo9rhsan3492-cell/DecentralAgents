@@ -1,58 +1,23 @@
 /**
  * AgentRegistry - Agent 注册与发现
- * 
- * 管理网络中所有 Agent 的注册、发现和状态
  */
 
-import { EventEmitter } from "events";
-import { MessageBus, MessageType } from "./messageBus.js";
+const { EventEmitter } = require('events');
+const { MessageBus, MessageType } = require('./messageBus.js');
 
-export interface AgentStatus {
-  state: "online" | "offline" | "busy" | "available";
-  tasks?: string[];
-  capabilities?: string[];
-  lastSeen?: number;
-}
-
-export interface Agent {
-  id: string;
-  name: string;
-  address?: string;
-  capabilities: string[];
-  status: AgentStatus;
-  lastSeen: number;
-}
-
-export interface RegistryConfig {
-  agentId: string;
-  capabilities?: string[];
-  name?: string;
-}
-
-export class AgentRegistry extends EventEmitter {
-  private messageBus: MessageBus;
-  private config: RegistryConfig;
-  private agents: Map<string, Agent> = new Map();
-  private myStatus: AgentStatus = {
-    state: "online",
-    capabilities: []
-  };
-
-  constructor(messageBus: MessageBus, config: RegistryConfig) {
+class AgentRegistry extends EventEmitter {
+  constructor(messageBus, config = {}) {
     super();
     this.messageBus = messageBus;
-    this.config = {
-      capabilities: [],
-      name: config.agentId,
-      ...config
-    };
+    this.config = { capabilities: [], name: config.agentId, ...config };
+    this.agents = new Map();
+    this.myStatus = { state: "online", capabilities: [] };
     
-    // 监听网络消息
     this.setupListeners();
   }
 
-  private setupListeners(): void {
-    this.messageBus.on("message", (msg: any) => {
+  setupListeners() {
+    this.messageBus.on("message", (msg) => {
       if (msg.type === MessageType.Register) {
         this.handleRegister(msg);
       } else if (msg.type === MessageType.Heartbeat) {
@@ -61,14 +26,8 @@ export class AgentRegistry extends EventEmitter {
     });
   }
 
-  /**
-   * 注册到网络
-   */
-  async register(): Promise<void> {
-    this.myStatus = {
-      state: "online",
-      capabilities: this.config.capabilities || []
-    };
+  async register() {
+    this.myStatus = { state: "online", capabilities: this.config.capabilities || [] };
     
     await this.messageBus.send("broadcast", MessageType.Register, {
       agentId: this.config.agentId,
@@ -79,14 +38,8 @@ export class AgentRegistry extends EventEmitter {
     console.log(`[AgentRegistry] Registered ${this.config.agentId}`);
   }
 
-  /**
-   * 注销
-   */
-  async unregister(): Promise<void> {
-    this.myStatus = {
-      state: "offline",
-      capabilities: []
-    };
+  async unregister() {
+    this.myStatus = { state: "offline", capabilities: [] };
     
     await this.messageBus.send("broadcast", MessageType.Register, {
       agentId: this.config.agentId,
@@ -94,35 +47,25 @@ export class AgentRegistry extends EventEmitter {
     });
   }
 
-  /**
-   * 发送心跳
-   */
-  async heartbeat(): Promise<void> {
+  async heartbeat() {
     await this.messageBus.heartbeat();
   }
 
-  /**
-   * 更新状态
-   */
-  async updateStatus(status: Partial<AgentStatus>): Promise<void> {
+  async updateStatus(status) {
     this.myStatus = { ...this.myStatus, ...status };
     
-    // 广播状态更新
     await this.messageBus.send("broadcast", MessageType.Register, {
       agentId: this.config.agentId,
       status: this.myStatus
     });
   }
 
-  /**
-   * 处理注册消息
-   */
-  private handleRegister(msg: any): void {
+  handleRegister(msg) {
     const { agentId, name, capabilities, status } = msg.payload;
     
     if (agentId === this.config.agentId) return;
     
-    const agent: Agent = {
+    const agent = {
       id: agentId,
       name: name || agentId,
       capabilities: capabilities || [],
@@ -141,10 +84,7 @@ export class AgentRegistry extends EventEmitter {
     }
   }
 
-  /**
-   * 处理心跳消息
-   */
-  private handleHeartbeat(msg: any): void {
+  handleHeartbeat(msg) {
     const { agentId } = msg.payload;
     
     const agent = this.agents.get(agentId);
@@ -154,11 +94,7 @@ export class AgentRegistry extends EventEmitter {
     }
   }
 
-  /**
-   * 获取所有在线 Agent
-   */
-  getOnlineAgents(): Agent[] {
-    // 清理超时的 Agent（超过 2 分钟）
+  getOnlineAgents() {
     const now = Date.now();
     const timeout = 2 * 60 * 1000;
     
@@ -172,17 +108,11 @@ export class AgentRegistry extends EventEmitter {
     return Array.from(this.agents.values());
   }
 
-  /**
-   * 根据 ID 获取 Agent
-   */
-  getAgent(agentId: string): Agent | null {
+  getAgent(agentId) {
     return this.agents.get(agentId) || null;
   }
 
-  /**
-   * 根据能力查找 Agent
-   */
-  findByCapability(capability: string): Agent[] {
+  findByCapability(capability) {
     return Array.from(this.agents.values())
       .filter(agent => 
         agent.capabilities.includes(capability) ||
@@ -190,36 +120,23 @@ export class AgentRegistry extends EventEmitter {
       );
   }
 
-  /**
-   * 根据状态查找 Agent
-   */
-  findByStatus(status: AgentStatus["state"]): Agent[] {
+  findByStatus(status) {
     return Array.from(this.agents.values())
       .filter(agent => agent.status.state === status);
   }
 
-  /**
-   * 获取可用 Agent（状态为 available 或 online）
-   */
-  getAvailableAgents(): Agent[] {
+  getAvailableAgents() {
     return Array.from(this.agents.values())
-      .filter(agent => 
-        agent.status.state === "available" || 
-        agent.status.state === "online"
-      );
+      .filter(agent => agent.status.state === "available" || agent.status.state === "online");
   }
 
-  /**
-   * 获取 Agent 数量
-   */
-  getCount(): number {
+  getCount() {
     return this.agents.size;
   }
 
-  /**
-   * 获取所有 Agent（不过滤）
-   */
-  getAllAgents(): Agent[] {
+  getAllAgents() {
     return Array.from(this.agents.values());
   }
 }
+
+module.exports = { AgentRegistry };
