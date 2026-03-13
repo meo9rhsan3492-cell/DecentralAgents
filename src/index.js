@@ -96,6 +96,13 @@ class DecentralAgents extends EventEmitter {
     if (!this.started) return;
     
     console.log(`[DecentralAgents] Stopping ${this.agentId}...`);
+    
+    // 清理定时器
+    if (this.discoveryTimer) {
+      clearInterval(this.discoveryTimer);
+      this.discoveryTimer = null;
+    }
+    
     await this.registry.unregister();
     await this.messageBus.stop();
     this.started = false;
@@ -160,7 +167,7 @@ class DecentralAgents extends EventEmitter {
   }
 
   startDiscovery() {
-    setInterval(async () => {
+    this.discoveryTimer = setInterval(async () => {
       if (this.started) {
         await this.registry.heartbeat();
       }

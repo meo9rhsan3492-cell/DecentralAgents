@@ -25,7 +25,16 @@ class MessageBus extends EventEmitter {
     this.connections = new Map();
     this.networkMode = config.networkMode || "local";
     this.reconnectTimers = new Map();
-
+    
+    // 连接状态追踪
+    this.connectionState = 'disconnected';
+    
+    // 离线消息队列
+    this.offlineQueue = [];
+    
+    // 待确认消息
+    this.pendingMessages = new Map();
+    
     if (config.peers) {
       for (const peer of config.peers) {
         this.peers.set(peer.agentId, peer);
@@ -38,7 +47,29 @@ class MessageBus extends EventEmitter {
       await this.startServer();
     }
     await this.connectToPeers();
+    this.connectionState = 'connected';
+    
+    // 处理离线消息队列
+    await this.processOfflineQueue();
+    
     console.log(`[MessageBus] ${this.agentId} started on port ${this.port}`);
+  }
+  
+  // 处理离线消息队列
+  async processOfflineQueue() {
+    if (this.offlineQueue.length > 0) {
+      console.log(`[MessageBus] Processing ${this.offlineQueue.length} queued messages...`);
+      const queue = [...this.offlineQueue];
+      this.offlineQueue = [];
+      
+      for (const msg of queue) {
+        try {
+          await this.sendToPeer(msg.recipientId, msg.type, msg.payload);
+        } catch (e) {
+          console.error(`[MessageBus] Failed to send queued message:`, e);
+        }
+      }
+    }
   }
 
   async stop() {
@@ -215,23 +246,45 @@ class MessageBus extends EventEmitter {
       timestamp: Date.now()
     };
     
+    // 尝试直接发送
+    const sent = await this.sendToPeer(recipientId, type, payload, msg.id);
+    
+    if (!sent) {
+      // 离线则加入队列
+      console.log(`[MessageBus] ${recipientId} offline, queuing message`);
+      this.offlineQueue.push({ recipientId, type, payload, msgId: msg.id });
+    }
+  }
+  
+  // 发送消息到 peer（内部方法）
+  async sendToPeer(recipientId, type, payload, msgId = null) {
+    const msg = {
+      id: msgId || randomUUID(),
+      type,
+      senderId: this.agentId,
+      recipientId,
+      payload,
+      timestamp: Date.now()
+    };
+    
     const peer = this.connections.get(recipientId);
     if (peer && peer.ws.readyState === WebSocket.OPEN) {
       peer.ws.send(JSON.stringify(msg));
-      return;
+      return true;
     }
     
+    // 尝试重连一次
     const configuredPeer = this.peers.get(recipientId);
     if (configuredPeer) {
       await this.connectToPeer(recipientId, configuredPeer.address);
       const retryPeer = this.connections.get(recipientId);
       if (retryPeer && retryPeer.ws.readyState === WebSocket.OPEN) {
         retryPeer.ws.send(JSON.stringify(msg));
-        return;
+        return true;
       }
     }
     
-    console.warn(`[MessageBus] Failed to send message to ${recipientId}: not connected`);
+    return false;
   }
 
   async broadcast(type, payload) {
