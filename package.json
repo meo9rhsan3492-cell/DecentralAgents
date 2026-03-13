@@ -1,0 +1,19 @@
+{
+  "name": "decentral-agents",
+  "version": "0.1.0",
+  "description": "去中心化多 Agent 协作系统 - 让 Agent 像人一样协作",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/examples/collaboration.js",
+    "build": "tsc",
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3"
+  }
+}
