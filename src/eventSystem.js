@@ -93,21 +93,28 @@ class EventSystem extends EventEmitter {
     const subs = this.subscriptions.get(eventName);
     
     for (const handler of handlers) {
-      const sub = subs?.find(s => s.handler === handler);
-      
-      if (sub?.filter) {
-        if (sub.filter.senderId && sub.filter.senderId !== senderId) {
-          continue;
+      // 查找对应的订阅过滤条件
+      let shouldRun = true;
+      if (subs) {
+        const subsArray = Array.from(subs);
+        const sub = subsArray.find(s => s.handler === handler);
+        
+        if (sub?.filter) {
+          if (sub.filter.senderId && sub.filter.senderId !== senderId) {
+            shouldRun = false;
+          }
         }
       }
       
-      (async () => {
-        try {
-          await handler(data, senderId, msg.payload);
-        } catch (e) {
-          console.error(`[EventSystem] Handler error for ${eventName}:`, e);
-        }
-      })();
+      if (shouldRun) {
+        (async () => {
+          try {
+            await handler(data, senderId, msg.payload);
+          } catch (e) {
+            console.error(`[EventSystem] Handler error for ${eventName}:`, e);
+          }
+        })();
+      }
     }
   }
 

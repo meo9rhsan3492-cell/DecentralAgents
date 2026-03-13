@@ -42,16 +42,21 @@ class MessageBus extends EventEmitter {
   }
 
   async stop() {
+    // 清理所有连接
     for (const [agentId, peer] of this.connections) {
-      peer.ws.close();
+      if (peer.ws && peer.ws.readyState === WebSocket.OPEN) {
+        peer.ws.close();
+      }
     }
     this.connections.clear();
     
+    // 清理重连定时器
     for (const timer of this.reconnectTimers.values()) {
       clearInterval(timer);
     }
     this.reconnectTimers.clear();
-
+    
+    // 关闭服务器
     if (this.wss) {
       return new Promise((resolve) => {
         this.wss.close(() => resolve());
@@ -63,6 +68,17 @@ class MessageBus extends EventEmitter {
     return new Promise((resolve, reject) => {
       try {
         this.wss = new WebSocket.Server({ port: this.port });
+        
+        this.wss.on("error", (err) => {
+          if (err.code === 'EADDRINUSE') {
+            console.log(`[MessageBus] Port ${this.port} in use, trying ${this.port + 1}...`);
+            this.port++;
+            this.wss.close();
+            this.wss = new WebSocket.Server({ port: this.port });
+          } else {
+            console.error("[MessageBus] Server error:", err.message);
+          }
+        });
         
         this.wss.on("connection", (ws, req) => {
           const address = req.socket.remoteAddress || "unknown";
@@ -93,6 +109,7 @@ class MessageBus extends EventEmitter {
           resolve();
         });
       } catch (e) {
+        console.error("[MessageBus] Failed to start server:", e);
         reject(e);
       }
     });

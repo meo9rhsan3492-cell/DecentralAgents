@@ -7,13 +7,13 @@ const { DecentralAgents } = require("../src/index.js");
 async function main() {
   console.log("=== DecentralAgents Demo ===\n");
 
-  // 使用 LAN 模式，两个 Agent 在同一进程但不同端口
+  // 使用不与 OpenClaw 冲突的端口 (19701, 19702)
   const agentA = new DecentralAgents({
     agentId: "agent-a",
     name: "前端虾",
     capabilities: ["frontend", "react", "typescript", "css"],
     networkMode: "lan",
-    port: 18791
+    port: 19701
   });
 
   const agentB = new DecentralAgents({
@@ -21,9 +21,9 @@ async function main() {
     name: "后端虾",
     capabilities: ["backend", "python", "fastapi", "database"],
     networkMode: "lan", 
-    port: 18792,
+    port: 19702,
     peers: [
-      { agentId: "agent-a", address: "127.0.0.1:18791" }
+      { agentId: "agent-a", address: "127.0.0.1:19701" }
     ]
   });
 
@@ -52,7 +52,8 @@ async function main() {
   console.log("🚀 启动 Agent B (后端虾)...");
   await agentB.start();
 
-  await new Promise(r => setTimeout(r, 1500));
+  // 等待更长时间让连接建立
+  await new Promise(r => setTimeout(r, 2000));
 
   console.log("\n--- 开始协作流程 ---\n");
 

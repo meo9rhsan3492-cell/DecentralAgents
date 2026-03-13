@@ -29,7 +29,8 @@ class AgentRegistry extends EventEmitter {
   async register() {
     this.myStatus = { state: "online", capabilities: this.config.capabilities || [] };
     
-    await this.messageBus.send("broadcast", MessageType.Register, {
+    // 使用 broadcast 而不是 send
+    await this.messageBus.broadcast(MessageType.Register, {
       agentId: this.config.agentId,
       name: this.config.name,
       capabilities: this.config.capabilities
@@ -41,7 +42,8 @@ class AgentRegistry extends EventEmitter {
   async unregister() {
     this.myStatus = { state: "offline", capabilities: [] };
     
-    await this.messageBus.send("broadcast", MessageType.Register, {
+    // 使用 broadcast 而不是 send
+    await this.messageBus.broadcast(MessageType.Register, {
       agentId: this.config.agentId,
       status: "offline"
     });
@@ -54,7 +56,8 @@ class AgentRegistry extends EventEmitter {
   async updateStatus(status) {
     this.myStatus = { ...this.myStatus, ...status };
     
-    await this.messageBus.send("broadcast", MessageType.Register, {
+    // 使用 broadcast 而不是 send
+    await this.messageBus.broadcast(MessageType.Register, {
       agentId: this.config.agentId,
       status: this.myStatus
     });
